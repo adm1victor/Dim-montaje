@@ -1,0 +1,1436 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>DIMmontaje - Sistema de Gestión de Vehículos</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css"/>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        :root {
+            --primary-color: #1a5276;
+            --secondary-color: #2874a6;
+            --accent-color: #3498db;
+            --danger-color: #e74c3c;
+            --success-color: #2ecc71;
+            --light-bg: #f8f9fa;
+            --dark-text: #2c3e50;
+        }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: var(--light-bg); color: var(--dark-text); padding-top: 20px; }
+        .main-container { max-width: 1200px; margin: 0 auto; background-color: white; border-radius: 10px; box-shadow: 0 0 20px rgba(0,0,0,0.1); padding: 30px; }
+        .header { display:flex; justify-content:space-between; align-items:center; margin-bottom:30px; padding-bottom:15px; border-bottom:2px solid var(--primary-color); }
+        .logo i{ font-size:2.5rem; color:var(--accent-color); margin-right:15px; }
+        .logo h1 { font-size:2rem; color:var(--primary-color); margin:0; }
+        .dim-number { background:linear-gradient(145deg,#2c3e50,#3498db); color:white; padding:15px 25px; border-radius:10px; font-size:1.8rem; font-weight:bold; box-shadow: 5px 5px 10px rgba(0,0,0,0.2), inset -2px -2px 5px rgba(0,0,0,0.3); text-shadow:0 1px 1px rgba(0,0,0,0.3); transform: perspective(500px) rotateX(10deg); border:1px solid rgba(255,255,255,0.2); }
+        .form-section { margin-bottom:30px; padding:20px; border-radius:8px; background-color:#f8f9fa; border-left:5px solid var(--accent-color); }
+        .vehicle-image { max-width:100%; height:auto; border-radius:8px; margin:20px 0; box-shadow:0 5px 15px rgba(0,0,0,0.1); }
+        .measurements-table { width:100%; border-collapse:collapse; margin:20px 0; }
+        .measurements-table th, .measurements-table td { border:1px solid #dee2e6; padding:12px 15px; text-align:left; }
+        .measurements-table th { background-color:var(--primary-color); color:white; font-weight:600; }
+        .footer { margin-top:40px; text-align:center; padding-top:20px; border-top:1px solid #dee2e6; color:#6c757d; }
+        .existing-client { background-color:#ffecec !important; border:2px solid var(--danger-color) !important; color:var(--danger-color) !important; }
+        .export-buttons { display:flex; justify-content:center; gap:15px; margin-top:30px; }
+        canvas.chart { width:100%; height:200px; border:1px solid #ddd; border-radius:6px; background:white; display:block; }
+        .small-note { font-size:0.9rem; color:#6c757d; }
+        .conversion-text { font-size:0.8rem; color:#6c757d; margin-top:4px; }
+        .vehicle-canvas-container { 
+            display: flex; 
+            justify-content: space-between; 
+            margin: 20px 0; 
+            gap: 20px;
+        }
+        .reference-image-container, .canvas-container {
+            flex: 1;
+            text-align: center;
+        }
+        .reference-image-container img {
+            max-width: 100%;
+            height: auto;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+        }
+        .canvas-container canvas {
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            background-color: white;
+            width: 100%;
+            height: auto;
+        }
+        .section-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 10px;
+            color: var(--primary-color);
+        }
+    </style>
+</head>
+<body>
+    <div class="container main-container">
+        <div class="header">
+            <div class="logo">
+                <i class="bi bi-truck-front-fill"></i>
+                <h1>DIMmontaje</h1>
+            </div>
+            <div class="dim-number" id="dimNumber">DIM #0001</div>
+        </div>
+
+        <div id="alertContainer"></div>
+
+        <form id="dimForm" novalidate>
+            <!-- Sección 1: Datos del Cliente -->
+            <div class="form-section">
+                <h3><i class="bi bi-person-fill"></i> Datos del Cliente</h3>
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label for="fecha">Fecha</label>
+                            <input type="date" class="form-control" id="fecha" required>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label for="empresa">Empresa</label>
+                            <input type="text" class="form-control" id="empresa" required>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label for="contacto">Contacto</label>
+                            <input type="text" class="form-control" id="contacto" required>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label for="telefono">Teléfono</label>
+                            <input type="tel" class="form-control" id="telefono" required>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="form-group">
+                            <label for="mail">Mail</label>
+                            <input type="email" class="form-control" id="mail" required>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sección 2: Datos del Vehículo -->
+            <div class="form-section">
+                <h3><i class="bi bi-truck"></i> Datos del Vehículo</h3>
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label for="tipoVehiculo">Tipo de Vehículo</label>
+                            <select class="form-select" id="tipoVehiculo" required>
+                                <option value="">Seleccione...</option>
+                                <option value="camion">Camión</option>
+                                <option value="furgoneta">Furgoneta</option>
+                                <option value="remolque">Remolque</option>
+                                <option value="otro">Otro</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label for="marca">Marca</label>
+                            <input type="text" class="form-control" id="marca" required>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label for="modelo">Modelo</label>
+                            <input type="text" class="form-control" id="modelo" required>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label for="cajaVelocidadesMarca">Caja de Velocidades: Marca</label>
+                            <input type="text" class="form-control" id="cajaVelocidadesMarca" required>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label>Es Manual?</label>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="esManual">
+                                <label class="form-check-label" for="esManual">Sí</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label>Es Automática?</label>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="esAutomatica">
+                                <label class="form-check-label" for="esAutomatica">Sí</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label for="voltajeVehiculo">Voltaje del Vehículo</label>
+                            <input type="text" class="form-control" id="voltajeVehiculo" required>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label for="voltajeGrua">Voltaje de Grúa</label>
+                            <input type="text" class="form-control" id="voltajeGrua" required>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label for="tipoFrenos">Tipo de Frenos</label>
+                            <select class="form-select" id="tipoFrenos" required>
+                                <option value="">Seleccione...</option>
+                                <option value="neumaticos">Neumáticos</option>
+                                <option value="hidraulicos">Hidráulicos</option>
+                                <option value="electricos">Eléctricos</option>
+                                <option value="mixtos">Mixtos</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Activación Toma de Fuerza</label>
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="neumatica">
+                                <label class="form-check-label" for="neumatica">Neumática</label>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="mecanica">
+                                <label class="form-check-label" for="mecanica">Mecánica</label>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="alVacuo">
+                                <label class="form-check-label" for="alVacuo">Al Vacío</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="tipoTraccion">Tipo de vehículo</label>
+                    <select class="form-select" id="tipoTraccion" required>
+                        <option value="">Seleccione...</option>
+                        <option value="4x2">4x2</option>
+                        <option value="6x2">6x2</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Sección 3: Cuestionario 4x2 (inicialmente oculto) -->
+            <div class="form-section" id="seccion4x2" style="display:none;">
+                <h3><i class="bi bi-rulers"></i> Cuestionario 4x2</h3>
+                
+                <div class="vehicle-canvas-container">
+                    <div class="reference-image-container">
+                        <div class="section-title">Imagen de Referencia</div>
+                        <img src="https://z-cdn-media.chatglm.cn/files/4d317441-e869-49f6-a177-b3d4afe4322b_grafico%204x2.jpg?auth_key=1789996649-e646891139724f7c8b8e6b1287392516-0-b60e771811d76141a2eae52d30aeb352" alt="Gráfico 4x2 Referencia" class="vehicle-image">
+                    </div>
+                    <div class="canvas-container">
+                        <div class="section-title">Dibujo en Tiempo Real</div>
+                        <canvas id="canvas4x2" width="500" height="300"></canvas>
+                    </div>
+                </div>
+                
+                <table class="measurements-table">
+                    <thead>
+                        <tr><th>DIM</th><th>DESCRIPCIÓN</th><th>medidas en CENTIMETROS</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>A</td><td>distancia de cabina a 1er. travesaño</td><td>
+                            <input type="number" class="form-control medida-4x2" id="medidaA" min="0" step="0.1">
+                            <div id="medidaA-conversion" class="conversion-text">0 cm, 0 m, 0 mm</div>
+                        </td></tr>
+                        <tr><td>B</td><td>distancia entre 1er. y 2do. travesaño</td><td>
+                            <input type="number" class="form-control medida-4x2" id="medidaB" min="0" step="0.1">
+                            <div id="medidaB-conversion" class="conversion-text">0 cm, 0 m, 0 mm</div>
+                        </td></tr>
+                        <tr><td>C</td><td>distancia de cabina a eje trasero</td><td>
+                            <input type="number" class="form-control medida-4x2" id="medidaC" min="0" step="0.1">
+                            <div id="medidaC-conversion" class="conversion-text">0 cm, 0 m, 0 mm</div>
+                        </td></tr>
+                        <tr><td>D</td><td>distancia de eje trasero a fin de chasis</td><td>
+                            <input type="number" class="form-control medida-4x2" id="medidaD" min="0" step="0.1">
+                            <div id="medidaD-conversion" class="conversion-text">0 cm, 0 m, 0 mm</div>
+                        </td></tr>
+                        <tr><td>E</td><td>distancia de cabina a fin de chasis</td><td>
+                            <input type="number" class="form-control medida-4x2" id="medidaE" min="0" step="0.1">
+                            <div id="medidaE-conversion" class="conversion-text">0 cm, 0 m, 0 mm</div>
+                        </td></tr>
+                        <tr><td>F</td><td>ancho de 1er. travesaño</td><td>
+                            <input type="number" class="form-control medida-4x2" id="medidaF" min="0" step="0.1">
+                            <div id="medidaF-conversion" class="conversion-text">0 cm, 0 m, 0 mm</div>
+                        </td></tr>
+                        <tr><td>G</td><td>ancho de larguero</td><td>
+                            <input type="number" class="form-control medida-4x2" id="medidaG" min="0" step="0.1">
+                            <div id="medidaG-conversion" class="conversion-text">0 cm, 0 m, 0 mm</div>
+                        </td></tr>
+                        <tr><td>H</td><td>ancho de 2do. travesaño</td><td>
+                            <input type="number" class="form-control medida-4x2" id="medidaH" min="0" step="0.1">
+                            <div id="medidaH-conversion" class="conversion-text">0 cm, 0 m, 0 mm</div>
+                        </td></tr>
+                        <tr><td>I</td><td>distancia entre largueros de exterior</td><td>
+                            <input type="number" class="form-control medida-4x2" id="medidaI" min="0" step="0.1">
+                            <div id="medidaI-conversion" class="conversion-text">0 cm, 0 m, 0 mm</div>
+                        </td></tr>
+                        <tr><td>J</td><td>altura de larguero</td><td>
+                            <input type="number" class="form-control medida-4x2" id="medidaJ" min="0" step="0.1">
+                            <div id="medidaJ-conversion" class="conversion-text">0 cm, 0 m, 0 mm</div>
+                        </td></tr>
+                        <tr><td>K</td><td>espesor de larguero</td><td>
+                            <input type="number" class="form-control medida-4x2" id="medidaK" min="0" step="0.1">
+                            <div id="medidaK-conversion" class="conversion-text">0 cm, 0 m, 0 mm</div>
+                        </td></tr>
+                        <tr><td>L</td><td>altura de la cabina respecto del chasis</td><td>
+                            <input type="number" class="form-control medida-4x2" id="medidaL" min="0" step="0.1">
+                            <div id="medidaL-conversion" class="conversion-text">0 cm, 0 m, 0 mm</div>
+                        </td></tr>
+                        <tr><td>M</td><td>distancia entre ejes</td><td>
+                            <input type="number" class="form-control medida-4x2" id="medidaM" min="0" step="0.1">
+                            <div id="medidaM-conversion" class="conversion-text">0 cm, 0 m, 0 mm</div>
+                        </td></tr>
+                        <tr><td>N</td><td>altura del chasis respecto del piso</td><td>
+                            <input type="number" class="form-control medida-4x2" id="medidaN" min="0" step="0.1">
+                            <div id="medidaN-conversion" class="conversion-text">0 cm, 0 m, 0 mm</div>
+                        </td></tr>
+                    </tbody>
+                </table>
+                <div class="small-note">Las medidas se convertirán automáticamente a mm en las exportaciones.</div>
+            </div>
+
+            <!-- Sección 4: Cuestionario 6x2 (inicialmente oculto) -->
+            <div class="form-section" id="seccion6x2" style="display:none;">
+                <h3><i class="bi bi-rulers"></i> Cuestionario 6x2</h3>
+                
+                <div class="vehicle-canvas-container">
+                    <div class="reference-image-container">
+                        <div class="section-title">Imagen de Referencia</div>
+                        <img src="https://z-cdn-media.chatglm.cn/files/1f2029c9-477c-4089-89f9-f2a0dd9eb974_grafico%206x2.jpg?auth_key=1789996649-f8620e3b080942da83a36e96344b7356-0-940c9ed42e7cd5fcf0e1795364a436f3" alt="Gráfico 6x2 Referencia" class="vehicle-image">
+                    </div>
+                    <div class="canvas-container">
+                        <div class="section-title">Dibujo en Tiempo Real</div>
+                        <canvas id="canvas6x2" width="500" height="300"></canvas>
+                    </div>
+                </div>
+                
+                <table class="measurements-table">
+                    <thead><tr><th>DIM</th><th>DESCRIPCIÓN</th><th>medidas en CENTIMETROS</th></tr></thead>
+                    <tbody>
+                        <tr><td>A</td><td>distancia de cabina a 1er. travesaño</td><td>
+                            <input type="number" class="form-control medida-6x2" id="medidaA6" min="0" step="0.1">
+                            <div id="medidaA6-conversion" class="conversion-text">0 cm, 0 m, 0 mm</div>
+                        </td></tr>
+                        <tr><td>B</td><td>distancia entre 1er. y 2do. travesaño</td><td>
+                            <input type="number" class="form-control medida-6x2" id="medidaB6" min="0" step="0.1">
+                            <div id="medidaB6-conversion" class="conversion-text">0 cm, 0 m, 0 mm</div>
+                        </td></tr>
+                        <tr><td>C</td><td>distancia de cabina a eje motriz</td><td>
+                            <input type="number" class="form-control medida-6x2" id="medidaC6" min="0" step="0.1">
+                            <div id="medidaC6-conversion" class="conversion-text">0 cm, 0 m, 0 mm</div>
+                        </td></tr>
+                        <tr><td>D</td><td>distancia de eje último a fin de chasis</td><td>
+                            <input type="number" class="form-control medida-6x2" id="medidaD6" min="0" step="0.1">
+                            <div id="medidaD6-conversion" class="conversion-text">0 cm, 0 m, 0 mm</div>
+                        </td></tr>
+                        <tr><td>E</td><td>distancia de cabina a fin de chasis</td><td>
+                            <input type="number" class="form-control medida-6x2" id="medidaE6" min="0" step="0.1">
+                            <div id="medidaE6-conversion" class="conversion-text">0 cm, 0 m, 0 mm</div>
+                        </td></tr>
+                        <tr><td>F</td><td>ancho de 1er. travesaño</td><td>
+                            <input type="number" class="form-control medida-6x2" id="medidaF6" min="0" step="0.1">
+                            <div id="medidaF6-conversion" class="conversion-text">0 cm, 0 m, 0 mm</div>
+                        </td></tr>
+                        <tr><td>G</td><td>ancho de larguero</td><td>
+                            <input type="number" class="form-control medida-6x2" id="medidaG6" min="0" step="0.1">
+                            <div id="medidaG6-conversion" class="conversion-text">0 cm, 0 m, 0 mm</div>
+                        </td></tr>
+                        <tr><td>H</td><td>ancho de 2do. travesaño</td><td>
+                            <input type="number" class="form-control medida-6x2" id="medidaH6" min="0" step="0.1">
+                            <div id="medidaH6-conversion" class="conversion-text">0 cm, 0 m, 0 mm</div>
+                        </td></tr>
+                        <tr><td>I</td><td>distancia entre largueros Exterior</td><td>
+                            <input type="number" class="form-control medida-6x2" id="medidaI6" min="0" step="0.1">
+                            <div id="medidaI6-conversion" class="conversion-text">0 cm, 0 m, 0 mm</div>
+                        </td></tr>
+                        <tr><td>J</td><td>altura de larguero</td><td>
+                            <input type="number" class="form-control medida-6x2" id="medidaJ6" min="0" step="0.1">
+                            <div id="medidaJ6-conversion" class="conversion-text">0 cm, 0 m, 0 mm</div>
+                        </td></tr>
+                        <tr><td>K</td><td>espesor de larguero</td><td>
+                            <input type="number" class="form-control medida-6x2" id="medidaK6" min="0" step="0.1">
+                            <div id="medidaK6-conversion" class="conversion-text">0 cm, 0 m, 0 mm</div>
+                        </td></tr>
+                        <tr><td>L</td><td>altura de la cabina respecto del chasis</td><td>
+                            <input type="number" class="form-control medida-6x2" id="medidaL6" min="0" step="0.1">
+                            <div id="medidaL6-conversion" class="conversion-text">0 cm, 0 m, 0 mm</div>
+                        </td></tr>
+                        <tr><td>M</td><td>distancia entre ejes</td><td>
+                            <input type="number" class="form-control medida-6x2" id="medidaM6" min="0" step="0.1">
+                            <div id="medidaM6-conversion" class="conversion-text">0 cm, 0 m, 0 mm</div>
+                        </td></tr>
+                        <tr><td>N</td><td>altura del chasis respecto del piso</td><td>
+                            <input type="number" class="form-control medida-6x2" id="medidaN6" min="0" step="0.1">
+                            <div id="medidaN6-conversion" class="conversion-text">0 cm, 0 m, 0 mm</div>
+                        </td></tr>
+                        <tr><td>O</td><td>distancia entre 2do. Y 3er. Eje</td><td>
+                            <input type="number" class="form-control medida-6x2" id="medidaO6" min="0" step="0.1">
+                            <div id="medidaO6-conversion" class="conversion-text">0 cm, 0 m, 0 mm</div>
+                        </td></tr>
+                    </tbody>
+                </table>
+                <div class="small-note">Las medidas se convertirán automáticamente a mm en las exportaciones.</div>
+            </div>
+
+            <!-- Sección 5: Caja de Carga (inicialmente oculto) -->
+            <div class="form-section" id="seccionCajaCarga" style="display:none;">
+                <h3><i class="bi bi-box-seam"></i> Caja de Carga</h3>
+                <div class="form-group">
+                    <label>¿Tiene caja de carga?</label>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="tieneCaja" id="tieneCajaSi" value="si">
+                        <label class="form-check-label" for="tieneCajaSi">Sí</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="tieneCaja" id="tieneCajaNo" value="no">
+                        <label class="form-check-label" for="tieneCajaNo">No</label>
+                    </div>
+                </div>
+
+                <div id="preguntasCajaCarga" style="display:none;">
+                    <table class="measurements-table">
+                        <thead><tr><th>DESCRIPCIÓN</th><th>CENTIMETROS</th></tr></thead>
+                        <tbody>
+                            <tr><td>Alto caja</td><td>
+                                <input type="number" class="form-control medida-caja" id="altoCaja" min="0" step="0.1">
+                                <div id="altoCaja-conversion" class="conversion-text">0 cm, 0 m, 0 mm</div>
+                            </td></tr>
+                            <tr><td>Largo caja</td><td>
+                                <input type="number" class="form-control medida-caja" id="largoCaja" min="0" step="0.1">
+                                <div id="largoCaja-conversion" class="conversion-text">0 cm, 0 m, 0 mm</div>
+                            </td></tr>
+                            <tr><td>Ancho caja</td><td>
+                                <input type="number" class="form-control medida-caja" id="anchoCaja" min="0" step="0.1">
+                                <div id="anchoCaja-conversion" class="conversion-text">0 cm, 0 m, 0 mm</div>
+                            </td></tr>
+                            <tr><td>Distancia entre cabina y caja</td><td>
+                                <input type="number" class="form-control medida-caja" id="distanciaCabinaCaja" min="0" step="0.1">
+                                <div id="distanciaCabinaCaja-conversion" class="conversion-text">0 cm, 0 m, 0 mm</div>
+                            </td></tr>
+                            <tr><td>Dist. desde eje delantero a caja (frente)</td><td>
+                                <input type="number" class="form-control medida-caja" id="distanciaEjeDelanteroCaja" min="0" step="0.1">
+                                <div id="distanciaEjeDelanteroCaja-conversion" class="conversion-text">0 cm, 0 m, 0 mm</div>
+                            </td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div id="observacionesCajaNo" style="display:none;">
+                    <div class="form-group">
+                        <label for="observacionesCajaNoText">¿Desea dejar alguna observación o comentario?</label>
+                        <textarea class="form-control" id="observacionesCajaNoText" rows="3"></textarea>
+                    </div>
+                </div>
+
+                <div id="observacionesCajaSi" style="display:none;">
+                    <div class="form-group">
+                        <label for="observacionesCajaSiText">¿Desea dejar alguna observación o comentario?</label>
+                        <textarea class="form-control" id="observacionesCajaSiText" rows="3"></textarea>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Botones de acción -->
+            <div class="d-flex justify-content-between mt-4">
+                <button type="button" class="btn btn-danger" id="btnReiniciar"><i class="bi bi-arrow-counterclockwise"></i> Reiniciar Cuestionario</button>
+                <button type="submit" class="btn btn-success" id="btnGuardar"><i class="bi bi-save-fill"></i> Guardar Datos</button>
+            </div>
+        </form>
+
+        <!-- Botones de exportación -->
+        <div class="export-buttons">
+            <button type="button" class="btn btn-primary" id="exportPDF"><i class="bi bi-file-earmark-pdf"></i> Exportar a PDF</button>
+            <button type="button" class="btn btn-primary" id="exportExcel"><i class="bi bi-file-earmark-excel"></i> Exportar a Excel</button>
+        </div>
+
+        <div class="footer">
+            <p>&copy; 2023 DIMmontaje - Sistema de Gestión de Vehículos. Todos los derechos reservados.</p>
+        </div>
+    </div>
+
+    <!-- Modales -->
+    <div class="modal fade" id="confirmReinicioModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog"><div class="modal-content">
+            <div class="modal-header bg-primary text-white"><h5 class="modal-title">Confirmar Reinicio</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+            <div class="modal-body">¿Está seguro que desea reiniciar el cuestionario? Se perderán todos los datos no guardados.</div>
+            <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button><button type="button" class="btn btn-danger" id="confirmReinicio">Sí, reiniciar</button></div>
+        </div></div>
+    </div>
+
+    <div class="modal fade" id="confirmGuardadoModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog"><div class="modal-content">
+            <div class="modal-header bg-primary text-white"><h5 class="modal-title">Datos Guardados</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+            <div class="modal-body">Los datos se han guardado correctamente. El número DIM se ha incrementado.</div>
+            <div class="modal-footer"><button type="button" class="btn btn-primary" data-bs-dismiss="modal">Aceptar</button></div>
+        </div></div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Persistencia y estructuras
+        let dimNumber = Number(localStorage.getItem('dimNumber')) || 1;
+        let clientes = JSON.parse(localStorage.getItem('clientes')) || [];
+        let vehiculos = JSON.parse(localStorage.getItem('vehiculos')) || [];
+        let cuestionarios = JSON.parse(localStorage.getItem('cuestionarios')) || [];
+
+        const dimNumberEl = document.getElementById('dimNumber');
+        const alertContainer = document.getElementById('alertContainer');
+
+        function updateDimNumberUI() {
+            dimNumberEl.textContent = `DIM #${String(dimNumber).padStart(4,'0')}`;
+            localStorage.setItem('dimNumber', String(dimNumber));
+        }
+
+        function showAlert(message, type='info') {
+            const alert = document.createElement('div');
+            alert.className = `alert alert-${type} alert-dismissible fade show`;
+            alert.innerHTML = `${message}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>`;
+            alertContainer.appendChild(alert);
+            setTimeout(()=>{ try{ alert.classList.remove('show'); setTimeout(()=>alert.remove(),150); }catch(e){} },5000);
+        }
+
+        // Generador de IDs resistentes a colisiones
+        function generateId(prefix='id') {
+            return `${prefix}_${Date.now()}_${Math.floor(Math.random()*100000)}`;
+        }
+
+        // Comprueba cliente existente por telefono o mail (trim para evitar espacios)
+        function checkExistingClient() {
+            const telefono = (document.getElementById('telefono').value || '').trim();
+            const mail = (document.getElementById('mail').value || '').trim();
+            if (!telefono && !mail) return null;
+            const existing = clientes.find(c => (c.telefono && c.telefono.trim() && telefono && c.telefono.trim() === telefono) ||
+                                               (c.mail && c.mail.trim() && mail && c.mail.trim().toLowerCase() === mail.toLowerCase()));
+            if (existing) {
+                // rellenar campos y marcar visualmente
+                document.getElementById('empresa').value = existing.empresa || '';
+                document.getElementById('contacto').value = existing.contacto || '';
+                ['empresa','contacto','telefono','mail'].forEach(fid => {
+                    const el = document.getElementById(fid);
+                    if (el) el.classList.add('existing-client');
+                });
+                showAlert('Cliente existente detectado. Se completaron los datos.', 'warning');
+                return existing.id;
+            }
+            return null;
+        }
+
+        // Manejo de visibilidad de secciones y required dinámico
+        const seccion4x2 = document.getElementById('seccion4x2');
+        const seccion6x2 = document.getElementById('seccion6x2');
+        const seccionCajaCarga = document.getElementById('seccionCajaCarga');
+
+        function setRequiredForSelector(selector, required) {
+            document.querySelectorAll(selector).forEach(el => {
+                if (required) el.setAttribute('required', 'required'); else el.removeAttribute('required');
+            });
+        }
+
+        function hideAllQuestionSections() {
+            seccion4x2.style.display = 'none';
+            seccion6x2.style.display = 'none';
+            seccionCajaCarga.style.display = 'none';
+            setRequiredForSelector('.medida-4x2', false);
+            setRequiredForSelector('.medida-6x2', false);
+            setRequiredForSelector('.medida-caja', false);
+            // ocultar sub-observaciones
+            document.getElementById('preguntasCajaCarga').style.display='none';
+            document.getElementById('observacionesCajaNo').style.display='none';
+            document.getElementById('observacionesCajaSi').style.display='none';
+        }
+
+        document.getElementById('tipoTraccion').addEventListener('change', function() {
+            const v = this.value;
+            if (v === '4x2') {
+                seccion4x2.style.display = 'block';
+                seccion6x2.style.display = 'none';
+                seccionCajaCarga.style.display = 'block';
+                setRequiredForSelector('.medida-4x2', true);
+                setRequiredForSelector('.medida-6x2', false);
+                // Inicializar dibujo 4x2
+                setTimeout(() => drawVehicle4x2(), 100);
+            } else if (v === '6x2') {
+                seccion4x2.style.display = 'none';
+                seccion6x2.style.display = 'block';
+                seccionCajaCarga.style.display = 'block';
+                setRequiredForSelector('.medida-6x2', true);
+                setRequiredForSelector('.medida-4x2', false);
+                // Inicializar dibujo 6x2
+                setTimeout(() => drawVehicle6x2(), 100);
+            } else {
+                hideAllQuestionSections();
+            }
+        });
+
+        // Caja de carga radios
+        document.querySelectorAll('input[name="tieneCaja"]').forEach(radio => {
+            radio.addEventListener('change', function() {
+                const val = this.value;
+                const preguntas = document.getElementById('preguntasCajaCarga');
+                const obsNo = document.getElementById('observacionesCajaNo');
+                const obsSi = document.getElementById('observacionesCajaSi');
+                if (val === 'si') {
+                    preguntas.style.display='block'; 
+                    obsSi.style.display='block'; 
+                    obsNo.style.display='none';
+                    setRequiredForSelector('.medida-caja', true);
+                } else {
+                    preguntas.style.display='none'; 
+                    obsSi.style.display='none'; 
+                    obsNo.style.display='block';
+                    setRequiredForSelector('.medida-caja', false);
+                }
+            });
+        });
+
+        // Validación personalizada (evita required bloqueando inputs ocultos)
+        function validateForm() {
+            // Cliente
+            const fieldsCliente = [['fecha','Fecha'], ['empresa','Empresa'], ['contacto','Contacto'], ['telefono','Teléfono'], ['mail','Mail']];
+            for (const [fid,label] of fieldsCliente) {
+                const val = (document.getElementById(fid).value || '').trim();
+                if (!val) { showAlert(`Por favor complete el campo: ${label}`, 'danger'); return false; }
+            }
+
+            // Vehículo
+            const vehFields = [['tipoVehiculo','Tipo de Vehículo'], ['marca','Marca'], ['modelo','Modelo'], 
+                              ['cajaVelocidadesMarca','Caja (marca)'], ['voltajeVehiculo','Voltaje Vehículo'], 
+                              ['voltajeGrua','Voltaje Grúa'], ['tipoFrenos','Tipo Frenos'], ['tipoTraccion','Tipo Tracción']];
+            for (const [fid,label] of vehFields) {
+                const val = (document.getElementById(fid).value || '').toString().trim();
+                if (!val) { showAlert(`Por favor complete el campo: ${label}`, 'danger'); return false; }
+            }
+
+            // caja velocidades manual/auto
+            const cajaMarca = (document.getElementById('cajaVelocidadesMarca').value || '').trim();
+            const esManual = document.getElementById('esManual').checked;
+            const esAutomatica = document.getElementById('esAutomatica').checked;
+            if (!cajaMarca || (!esManual && !esAutomatica)) { 
+                showAlert('Complete la marca de caja y seleccione Manual o Automática (al menos una).', 'danger'); 
+                return false; 
+            }
+
+            // toma de fuerza
+            if (!document.getElementById('neumatica').checked && 
+                !document.getElementById('mecanica').checked && 
+                !document.getElementById('alVacuo').checked) {
+                showAlert('Debe seleccionar al menos un tipo de activación de toma de fuerza', 'danger'); 
+                return false;
+            }
+
+            // validaciones por tracción
+            const tipoTraccion = document.getElementById('tipoTraccion').value;
+            if (tipoTraccion === '4x2') {
+                const medidas = document.querySelectorAll('.medida-4x2');
+                for (const m of medidas) {
+                    if ((m.value || '').toString().trim() === '') { 
+                        showAlert('Por favor complete todas las medidas del cuestionario 4x2', 'danger'); 
+                        return false; 
+                    }
+                    if (Number(m.value) < 0 || isNaN(Number(m.value))) { 
+                        showAlert('Medidas inválidas en cuestionario 4x2', 'danger'); 
+                        return false; 
+                    }
+                }
+            } else if (tipoTraccion === '6x2') {
+                const medidas = document.querySelectorAll('.medida-6x2');
+                for (const m of medidas) {
+                    if ((m.value || '').toString().trim() === '') { 
+                        showAlert('Por favor complete todas las medidas del cuestionario 6x2', 'danger'); 
+                        return false; 
+                    }
+                    if (Number(m.value) < 0 || isNaN(Number(m.value))) { 
+                        showAlert('Medidas inválidas en cuestionario 6x2', 'danger'); 
+                        return false; 
+                    }
+                }
+            }
+
+            // caja de carga
+            const tieneSi = document.getElementById('tieneCajaSi').checked;
+            const tieneNo = document.getElementById('tieneCajaNo').checked;
+            if (!tieneSi && !tieneNo) { 
+                showAlert('Por favor indique si el vehículo tiene caja de carga', 'danger'); 
+                return false; 
+            }
+            if (tieneSi) {
+                const medidasCaja = document.querySelectorAll('.medida-caja');
+                for (const m of medidasCaja) {
+                    if ((m.value || '').toString().trim() === '') { 
+                        showAlert('Por favor complete todas las medidas de la caja de carga', 'danger'); 
+                        return false; 
+                    }
+                    if (Number(m.value) < 0 || isNaN(Number(m.value))) { 
+                        showAlert('Medidas inválidas en caja de carga', 'danger'); 
+                        return false; 
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        // Función para dibujar vehículo 4x2
+        function drawVehicle4x2() {
+            const canvas = document.getElementById('canvas4x2');
+            if (!canvas) return;
+            
+            const ctx = canvas.getContext('2d');
+            
+            // Obtener medidas del formulario
+            const medidas = {
+                A: parseFloat(document.getElementById('medidaA').value) || 0,
+                B: parseFloat(document.getElementById('medidaB').value) || 0,
+                C: parseFloat(document.getElementById('medidaC').value) || 0,
+                D: parseFloat(document.getElementById('medidaD').value) || 0,
+                E: parseFloat(document.getElementById('medidaE').value) || 0,
+                F: parseFloat(document.getElementById('medidaF').value) || 0,
+                G: parseFloat(document.getElementById('medidaG').value) || 0,
+                H: parseFloat(document.getElementById('medidaH').value) || 0,
+                I: parseFloat(document.getElementById('medidaI').value) || 0,
+                J: parseFloat(document.getElementById('medidaJ').value) || 0,
+                K: parseFloat(document.getElementById('medidaK').value) || 0,
+                L: parseFloat(document.getElementById('medidaL').value) || 0,
+                M: parseFloat(document.getElementById('medidaM').value) || 0,
+                N: parseFloat(document.getElementById('medidaN').value) || 0
+            };
+            
+            // Calcular escala para ajustar al canvas
+            const totalLength = medidas.E || 500; // longitud total del vehículo
+            const scale = Math.min(canvas.width / (totalLength * 1.2), canvas.height / 200);
+            
+            // Limpiar canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.save();
+            ctx.scale(scale, scale);
+            
+            // Posición inicial
+            const startX = 50;
+            const startY = 100;
+            
+            // Dibujar cabina
+            ctx.fillStyle = '#e0e0e0';
+            ctx.strokeStyle = '#333';
+            ctx.lineWidth = 1;
+            
+            // Cabina principal
+            const cabinWidth = medidas.A * 0.8;
+            const cabinHeight = 60;
+            ctx.fillRect(startX, startY - cabinHeight, cabinWidth, cabinHeight);
+            ctx.strokeRect(startX, startY - cabinHeight, cabinWidth, cabinHeight);
+            
+            // Techo de cabina
+            ctx.beginPath();
+            ctx.moveTo(startX, startY - cabinHeight);
+            ctx.lineTo(startX + cabinWidth * 0.7, startY - cabinHeight - 15);
+            ctx.lineTo(startX + cabinWidth, startY - cabinHeight);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            
+            // Dibujar chasis
+            const chassisLength = medidas.E;
+            const chassisHeight = medidas.J;
+            const chassisY = startY;
+            
+            // Largueros
+            ctx.fillStyle = '#666';
+            ctx.fillRect(startX, chassisY, chassisLength, 5); // larguero superior
+            ctx.fillRect(startX, chassisY + chassisHeight - 5, chassisLength, 5); // larguero inferior
+            
+            // Travesaños
+            const travesaño1X = startX + medidas.A;
+            const travesaño2X = travesaño1X + medidas.B;
+            
+            // Primer travesaño con soportes verticales
+            ctx.fillRect(travesaño1X, chassisY, 5, chassisHeight);
+            ctx.fillRect(travesaño1X - 10, chassisY, 25, 5); // parte superior del travesaño
+            ctx.fillRect(travesaño1X - 10, chassisY + chassisHeight - 5, 25, 5); // parte inferior del travesaño
+            
+            // Segundo travesaño con soportes verticales
+            ctx.fillRect(travesaño2X, chassisY, 5, chassisHeight);
+            ctx.fillRect(travesaño2X - 10, chassisY, 25, 5); // parte superior del travesaño
+            ctx.fillRect(travesaño2X - 10, chassisY + chassisHeight - 5, 25, 5); // parte inferior del travesaño
+            
+            // Eje delantero
+            const frontAxleX = startX + medidas.C;
+            ctx.fillStyle = '#333';
+            ctx.fillRect(frontAxleX - 3, chassisY + chassisHeight, 6, 20);
+            
+            // Eje trasero
+            const rearAxleX = frontAxleX + medidas.M;
+            ctx.fillRect(rearAxleX - 3, chassisY + chassisHeight, 6, 20);
+            
+            // Ruedas delanteras
+            ctx.fillStyle = '#222';
+            ctx.beginPath();
+            ctx.arc(frontAxleX, chassisY + chassisHeight + 25, 15, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            
+            // Ruedas traseras
+            ctx.beginPath();
+            ctx.arc(rearAxleX, chassisY + chassisHeight + 25, 15, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            
+            // Detalles de las ruedas
+            ctx.fillStyle = '#444';
+            ctx.beginPath();
+            ctx.arc(frontAxleX, chassisY + chassisHeight + 25, 8, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.beginPath();
+            ctx.arc(rearAxleX, chassisY + chassisHeight + 25, 8, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Etiquetas de medidas
+            ctx.fillStyle = '#000';
+            ctx.font = '10px Arial';
+            ctx.textAlign = 'center';
+            
+            // Etiqueta A
+            ctx.fillText('A', startX + medidas.A / 2, startY - cabinHeight - 25);
+            
+            // Etiqueta B
+            ctx.fillText('B', travesaño1X + medidas.B / 2, startY - cabinHeight - 25);
+            
+            // Etiqueta C
+            ctx.fillText('C', startX + medidas.C / 2, chassisY + chassisHeight + 50);
+            
+            // Etiqueta D
+            ctx.fillText('D', rearAxleX + medidas.D / 2, chassisY + chassisHeight + 50);
+            
+            // Etiqueta E
+            ctx.fillText('E', startX + medidas.E / 2, chassisY + chassisHeight + 70);
+            
+            // Etiqueta M
+            ctx.fillText('M', frontAxleX + medidas.M / 2, chassisY + chassisHeight + 90);
+            
+            // Líneas de dimensión
+            ctx.strokeStyle = '#666';
+            ctx.lineWidth = 0.5;
+            ctx.setLineDash([2, 2]);
+            
+            // Línea para medida A
+            ctx.beginPath();
+            ctx.moveTo(startX, startY - cabinHeight - 20);
+            ctx.lineTo(startX + medidas.A, startY - cabinHeight - 20);
+            ctx.stroke();
+            
+            // Línea para medida B
+            ctx.beginPath();
+            ctx.moveTo(travesaño1X, startY - cabinHeight - 20);
+            ctx.lineTo(travesaño2X, startY - cabinHeight - 20);
+            ctx.stroke();
+            
+            // Línea para medida E
+            ctx.beginPath();
+            ctx.moveTo(startX, chassisY + chassisHeight + 60);
+            ctx.lineTo(startX + medidas.E, chassisY + chassisHeight + 60);
+            ctx.stroke();
+            
+            // Línea para medida M
+            ctx.beginPath();
+            ctx.moveTo(frontAxleX, chassisY + chassisHeight + 80);
+            ctx.lineTo(rearAxleX, chassisY + chassisHeight + 80);
+            ctx.stroke();
+            
+            ctx.setLineDash([]);
+            
+            ctx.restore();
+        }
+
+        // Función para dibujar vehículo 6x2
+        function drawVehicle6x2() {
+            const canvas = document.getElementById('canvas6x2');
+            if (!canvas) return;
+            
+            const ctx = canvas.getContext('2d');
+            
+            // Obtener medidas del formulario
+            const medidas = {
+                A: parseFloat(document.getElementById('medidaA6').value) || 0,
+                B: parseFloat(document.getElementById('medidaB6').value) || 0,
+                C: parseFloat(document.getElementById('medidaC6').value) || 0,
+                D: parseFloat(document.getElementById('medidaD6').value) || 0,
+                E: parseFloat(document.getElementById('medidaE6').value) || 0,
+                F: parseFloat(document.getElementById('medidaF6').value) || 0,
+                G: parseFloat(document.getElementById('medidaG6').value) || 0,
+                H: parseFloat(document.getElementById('medidaH6').value) || 0,
+                I: parseFloat(document.getElementById('medidaI6').value) || 0,
+                J: parseFloat(document.getElementById('medidaJ6').value) || 0,
+                K: parseFloat(document.getElementById('medidaK6').value) || 0,
+                L: parseFloat(document.getElementById('medidaL6').value) || 0,
+                M: parseFloat(document.getElementById('medidaM6').value) || 0,
+                N: parseFloat(document.getElementById('medidaN6').value) || 0,
+                O: parseFloat(document.getElementById('medidaO6').value) || 0
+            };
+            
+            // Calcular escala para ajustar al canvas
+            const totalLength = medidas.E || 600; // longitud total del vehículo
+            const scale = Math.min(canvas.width / (totalLength * 1.2), canvas.height / 200);
+            
+            // Limpiar canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.save();
+            ctx.scale(scale, scale);
+            
+            // Posición inicial
+            const startX = 50;
+            const startY = 100;
+            
+            // Dibujar cabina
+            ctx.fillStyle = '#e0e0e0';
+            ctx.strokeStyle = '#333';
+            ctx.lineWidth = 1;
+            
+            // Cabina principal
+            const cabinWidth = medidas.A * 0.8;
+            const cabinHeight = 60;
+            ctx.fillRect(startX, startY - cabinHeight, cabinWidth, cabinHeight);
+            ctx.strokeRect(startX, startY - cabinHeight, cabinWidth, cabinHeight);
+            
+            // Techo de cabina
+            ctx.beginPath();
+            ctx.moveTo(startX, startY - cabinHeight);
+            ctx.lineTo(startX + cabinWidth * 0.7, startY - cabinHeight - 15);
+            ctx.lineTo(startX + cabinWidth, startY - cabinHeight);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            
+            // Dibujar chasis
+            const chassisLength = medidas.E;
+            const chassisHeight = medidas.J;
+            const chassisY = startY;
+            
+            // Largueros
+            ctx.fillStyle = '#666';
+            ctx.fillRect(startX, chassisY, chassisLength, 5); // larguero superior
+            ctx.fillRect(startX, chassisY + chassisHeight - 5, chassisLength, 5); // larguero inferior
+            
+            // Travesaños
+            const travesaño1X = startX + medidas.A;
+            const travesaño2X = travesaño1X + medidas.B;
+            
+            // Primer travesaño con soportes verticales
+            ctx.fillRect(travesaño1X, chassisY, 5, chassisHeight);
+            ctx.fillRect(travesaño1X - 10, chassisY, 25, 5); // parte superior del travesaño
+            ctx.fillRect(travesaño1X - 10, chassisY + chassisHeight - 5, 25, 5); // parte inferior del travesaño
+            
+            // Segundo travesaño con soportes verticales
+            ctx.fillRect(travesaño2X, chassisY, 5, chassisHeight);
+            ctx.fillRect(travesaño2X - 10, chassisY, 25, 5); // parte superior del travesaño
+            ctx.fillRect(travesaño2X - 10, chassisY + chassisHeight - 5, 25, 5); // parte inferior del travesaño
+            
+            // Eje delantero
+            const frontAxleX = startX + medidas.C;
+            ctx.fillStyle = '#333';
+            ctx.fillRect(frontAxleX - 3, chassisY + chassisHeight, 6, 20);
+            
+            // Eje motriz (segundo eje)
+            const driveAxleX = frontAxleX + medidas.M;
+            ctx.fillRect(driveAxleX - 3, chassisY + chassisHeight, 6, 20);
+            
+            // Tercer eje
+            const thirdAxleX = driveAxleX + medidas.O;
+            ctx.fillRect(thirdAxleX - 3, chassisY + chassisHeight, 6, 20);
+            
+            // Ruedas delanteras
+            ctx.fillStyle = '#222';
+            ctx.beginPath();
+            ctx.arc(frontAxleX, chassisY + chassisHeight + 25, 15, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            
+            // Ruedas del eje motriz
+            ctx.beginPath();
+            ctx.arc(driveAxleX, chassisY + chassisHeight + 25, 15, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            
+            // Ruedas del tercer eje
+            ctx.beginPath();
+            ctx.arc(thirdAxleX, chassisY + chassisHeight + 25, 15, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            
+            // Detalles de las ruedas
+            ctx.fillStyle = '#444';
+            ctx.beginPath();
+            ctx.arc(frontAxleX, chassisY + chassisHeight + 25, 8, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.beginPath();
+            ctx.arc(driveAxleX, chassisY + chassisHeight + 25, 8, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.beginPath();
+            ctx.arc(thirdAxleX, chassisY + chassisHeight + 25, 8, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Etiquetas de medidas
+            ctx.fillStyle = '#000';
+            ctx.font = '10px Arial';
+            ctx.textAlign = 'center';
+            
+            // Etiqueta A
+            ctx.fillText('A', startX + medidas.A / 2, startY - cabinHeight - 25);
+            
+            // Etiqueta B
+            ctx.fillText('B', travesaño1X + medidas.B / 2, startY - cabinHeight - 25);
+            
+            // Etiqueta C
+            ctx.fillText('C', startX + medidas.C / 2, chassisY + chassisHeight + 50);
+            
+            // Etiqueta D
+            ctx.fillText('D', thirdAxleX + medidas.D / 2, chassisY + chassisHeight + 50);
+            
+            // Etiqueta E
+            ctx.fillText('E', startX + medidas.E / 2, chassisY + chassisHeight + 70);
+            
+            // Etiqueta M
+            ctx.fillText('M', frontAxleX + medidas.M / 2, chassisY + chassisHeight + 90);
+            
+            // Etiqueta O
+            ctx.fillText('O', driveAxleX + medidas.O / 2, chassisY + chassisHeight + 110);
+            
+            // Líneas de dimensión
+            ctx.strokeStyle = '#666';
+            ctx.lineWidth = 0.5;
+            ctx.setLineDash([2, 2]);
+            
+            // Línea para medida A
+            ctx.beginPath();
+            ctx.moveTo(startX, startY - cabinHeight - 20);
+            ctx.lineTo(startX + medidas.A, startY - cabinHeight - 20);
+            ctx.stroke();
+            
+            // Línea para medida B
+            ctx.beginPath();
+            ctx.moveTo(travesaño1X, startY - cabinHeight - 20);
+            ctx.lineTo(travesaño2X, startY - cabinHeight - 20);
+            ctx.stroke();
+            
+            // Línea para medida E
+            ctx.beginPath();
+            ctx.moveTo(startX, chassisY + chassisHeight + 60);
+            ctx.lineTo(startX + medidas.E, chassisY + chassisHeight + 60);
+            ctx.stroke();
+            
+            // Línea para medida M
+            ctx.beginPath();
+            ctx.moveTo(frontAxleX, chassisY + chassisHeight + 80);
+            ctx.lineTo(driveAxleX, chassisY + chassisHeight + 80);
+            ctx.stroke();
+            
+            // Línea para medida O
+            ctx.beginPath();
+            ctx.moveTo(driveAxleX, chassisY + chassisHeight + 100);
+            ctx.lineTo(thirdAxleX, chassisY + chassisHeight + 100);
+            ctx.stroke();
+            
+            ctx.setLineDash([]);
+            
+            ctx.restore();
+        }
+
+        // Función para actualizar la conversión de cm a m y mm en tiempo real
+        function updateConversion(inputId) {
+            const input = document.getElementById(inputId);
+            const conversionDiv = document.getElementById(inputId + '-conversion');
+            if (input && conversionDiv) {
+                const cm = parseFloat(input.value) || 0;
+                const m = (cm / 100).toFixed(2); // Convertir a metros con 2 decimales
+                const mm = (cm * 10).toFixed(0); // Convertir a mm sin decimales
+                conversionDiv.textContent = `${cm} cm, ${m} m, ${mm} mm`;
+            }
+        }
+
+        // Configurar event listeners para la conversión en tiempo real
+        function setupConversionListeners() {
+            // Medidas 4x2
+            const medidas4x2 = ['medidaA', 'medidaB', 'medidaC', 'medidaD', 'medidaE', 'medidaF', 
+                              'medidaG', 'medidaH', 'medidaI', 'medidaJ', 'medidaK', 'medidaL', 
+                              'medidaM', 'medidaN'];
+            
+            // Medidas 6x2
+            const medidas6x2 = ['medidaA6', 'medidaB6', 'medidaC6', 'medidaD6', 'medidaE6', 'medidaF6', 
+                              'medidaG6', 'medidaH6', 'medidaI6', 'medidaJ6', 'medidaK6', 'medidaL6', 
+                              'medidaM6', 'medidaN6', 'medidaO6'];
+            
+            // Medidas de caja
+            const medidasCaja = ['altoCaja', 'largoCaja', 'anchoCaja', 'distanciaCabinaCaja', 'distanciaEjeDelanteroCaja'];
+            
+            // Combinar todas las medidas
+            const allMedidas = [...medidas4x2, ...medidas6x2, ...medidasCaja];
+            
+            // Agregar event listeners a cada input
+            allMedidas.forEach(id => {
+                const input = document.getElementById(id);
+                if (input) {
+                    // Actualizar conversión al escribir
+                    input.addEventListener('input', () => updateConversion(id));
+                    // Actualizar conversión al cargar (si hay un valor inicial)
+                    updateConversion(id);
+                }
+            });
+        }
+
+        // Configurar event listeners para actualizar dibujos en tiempo real
+        function setupDrawingListeners() {
+            // Medidas 4x2
+            const medidas4x2 = ['medidaA', 'medidaB', 'medidaC', 'medidaD', 'medidaE', 'medidaF', 
+                              'medidaG', 'medidaH', 'medidaI', 'medidaJ', 'medidaK', 'medidaL', 
+                              'medidaM', 'medidaN'];
+            
+            // Medidas 6x2
+            const medidas6x2 = ['medidaA6', 'medidaB6', 'medidaC6', 'medidaD6', 'medidaE6', 'medidaF6', 
+                              'medidaG6', 'medidaH6', 'medidaI6', 'medidaJ6', 'medidaK6', 'medidaL6', 
+                              'medidaM6', 'medidaN6', 'medidaO6'];
+            
+            // Agregar event listeners para actualizar dibujos
+            medidas4x2.forEach(id => {
+                const input = document.getElementById(id);
+                if (input) {
+                    input.addEventListener('input', drawVehicle4x2);
+                }
+            });
+            
+            medidas6x2.forEach(id => {
+                const input = document.getElementById(id);
+                if (input) {
+                    input.addEventListener('input', drawVehicle6x2);
+                }
+            });
+        }
+
+        // Evento guardar
+        document.getElementById('dimForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            if (!validateForm()) return;
+
+            // comprobar cliente existente
+            const existingClientId = checkExistingClient();
+            const clienteId = existingClientId || generateId('cliente');
+            const clienteData = {
+                id: clienteId,
+                fecha: (document.getElementById('fecha').value || '').trim(),
+                empresa: (document.getElementById('empresa').value || '').trim(),
+                contacto: (document.getElementById('contacto').value || '').trim(),
+                telefono: (document.getElementById('telefono').value || '').trim(),
+                mail: (document.getElementById('mail').value || '').trim()
+            };
+            if (!existingClientId) {
+                clientes.push(clienteData);
+                localStorage.setItem('clientes', JSON.stringify(clientes));
+            } else {
+                // actualizar datos del cliente existente por si cambiaron
+                const idx = clientes.findIndex(c => c.id === existingClientId);
+                if (idx >= 0) { 
+                    clientes[idx] = clienteData; 
+                    localStorage.setItem('clientes', JSON.stringify(clientes)); 
+                }
+            }
+
+            const vehiculoId = generateId('vehiculo');
+            const vehiculoData = {
+                id: vehiculoId,
+                clienteId: clienteData.id,
+                tipoVehiculo: (document.getElementById('tipoVehiculo').value || '').trim(),
+                marca: (document.getElementById('marca').value || '').trim(),
+                modelo: (document.getElementById('modelo').value || '').trim(),
+                cajaVelocidadesMarca: (document.getElementById('cajaVelocidadesMarca').value || '').trim(),
+                esManual: document.getElementById('esManual').checked,
+                esAutomatica: document.getElementById('esAutomatica').checked,
+                voltajeVehiculo: (document.getElementById('voltajeVehiculo').value || '').trim(),
+                voltajeGrua: (document.getElementById('voltajeGrua').value || '').trim(),
+                tipoFrenos: (document.getElementById('tipoFrenos').value || '').trim(),
+                neumatica: document.getElementById('neumatica').checked,
+                mecanica: document.getElementById('mecanica').checked,
+                alVacuo: document.getElementById('alVacuo').checked,
+                tipoTraccion: (document.getElementById('tipoTraccion').value || '').trim()
+            };
+            vehiculos.push(vehiculoData);
+            localStorage.setItem('vehiculos', JSON.stringify(vehiculos));
+
+            // cuestionario
+            const cuestionarioId = generateId('cuest');
+            const cuestionarioData = {
+                id: cuestionarioId,
+                dimNumber: dimNumber,
+                vehiculoId: vehiculoId,
+                tipoTraccion: vehiculoData.tipoTraccion,
+                tieneCaja: document.getElementById('tieneCajaSi').checked
+            };
+
+            // medidas según tipo
+            if (vehiculoData.tipoTraccion === '4x2') {
+                cuestionarioData.medidas = {
+                    A: parseFloat(document.getElementById('medidaA').value),
+                    B: parseFloat(document.getElementById('medidaB').value),
+                    C: parseFloat(document.getElementById('medidaC').value),
+                    D: parseFloat(document.getElementById('medidaD').value),
+                    E: parseFloat(document.getElementById('medidaE').value),
+                    F: parseFloat(document.getElementById('medidaF').value),
+                    G: parseFloat(document.getElementById('medidaG').value),
+                    H: parseFloat(document.getElementById('medidaH').value),
+                    I: parseFloat(document.getElementById('medidaI').value),
+                    J: parseFloat(document.getElementById('medidaJ').value),
+                    K: parseFloat(document.getElementById('medidaK').value),
+                    L: parseFloat(document.getElementById('medidaL').value),
+                    M: parseFloat(document.getElementById('medidaM').value),
+                    N: parseFloat(document.getElementById('medidaN').value)
+                };
+            } else if (vehiculoData.tipoTraccion === '6x2') {
+                cuestionarioData.medidas = {
+                    A: parseFloat(document.getElementById('medidaA6').value),
+                    B: parseFloat(document.getElementById('medidaB6').value),
+                    C: parseFloat(document.getElementById('medidaC6').value),
+                    D: parseFloat(document.getElementById('medidaD6').value),
+                    E: parseFloat(document.getElementById('medidaE6').value),
+                    F: parseFloat(document.getElementById('medidaF6').value),
+                    G: parseFloat(document.getElementById('medidaG6').value),
+                    H: parseFloat(document.getElementById('medidaH6').value),
+                    I: parseFloat(document.getElementById('medidaI6').value),
+                    J: parseFloat(document.getElementById('medidaJ6').value),
+                    K: parseFloat(document.getElementById('medidaK6').value),
+                    L: parseFloat(document.getElementById('medidaL6').value),
+                    M: parseFloat(document.getElementById('medidaM6').value),
+                    N: parseFloat(document.getElementById('medidaN6').value),
+                    O: parseFloat(document.getElementById('medidaO6').value)
+                };
+            }
+
+            // caja de carga
+            if (cuestionarioData.tieneCaja) {
+                cuestionarioData.cajaCarga = {
+                    alto: parseFloat(document.getElementById('altoCaja').value),
+                    largo: parseFloat(document.getElementById('largoCaja').value),
+                    ancho: parseFloat(document.getElementById('anchoCaja').value),
+                    distanciaCabina: parseFloat(document.getElementById('distanciaCabinaCaja').value),
+                    distanciaEjeDelantero: parseFloat(document.getElementById('distanciaEjeDelanteroCaja').value),
+                    observaciones: (document.getElementById('observacionesCajaSiText').value || '').trim()
+                };
+            } else {
+                cuestionarioData.observacionesSinCaja = (document.getElementById('observacionesCajaNoText').value || '').trim();
+            }
+
+            cuestionarios.push(cuestionarioData);
+            localStorage.setItem('cuestionarios', JSON.stringify(cuestionarios));
+
+            // incrementar dim y mostrar modal
+            dimNumber++;
+            updateDimNumberUI();
+            const modal = new bootstrap.Modal(document.getElementById('confirmGuardadoModal'));
+            modal.show();
+        });
+
+        // Reinicio
+        document.getElementById('btnReiniciar').addEventListener('click', function() {
+            const modal = new bootstrap.Modal(document.getElementById('confirmReinicioModal'));
+            modal.show();
+        });
+
+        document.getElementById('confirmReinicio').addEventListener('click', function() {
+            document.getElementById('dimForm').reset();
+            hideAllQuestionSections();
+            // Limpiar clases de cliente existente
+            document.querySelectorAll('.existing-client').forEach(el => el.classList.remove('existing-client'));
+            const modal = bootstrap.Modal.getInstance(document.getElementById('confirmReinicioModal'));
+            modal.hide();
+            showAlert('Cuestionario reiniciado correctamente', 'success');
+        });
+
+        // Exportación PDF
+        document.getElementById('exportPDF').addEventListener('click', function() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            
+            // Título
+            doc.setFontSize(18);
+            doc.text('DIMmontaje - Sistema de Gestión de Vehículos', 105, 15, { align: 'center' });
+            doc.text(`DIM #${String(dimNumber).padStart(4,'0')}`, 105, 25, { align: 'center' });
+            
+            // Datos del cliente
+            doc.setFontSize(14);
+            doc.text('Datos del Cliente', 20, 40);
+            doc.setFontSize(10);
+            doc.text(`Fecha: ${document.getElementById('fecha').value}`, 20, 50);
+            doc.text(`Empresa: ${document.getElementById('empresa').value}`, 20, 60);
+            doc.text(`Contacto: ${document.getElementById('contacto').value}`, 20, 70);
+            doc.text(`Teléfono: ${document.getElementById('telefono').value}`, 20, 80);
+            doc.text(`Mail: ${document.getElementById('mail').value}`, 20, 90);
+            
+            // Datos del vehículo
+            doc.setFontSize(14);
+            doc.text('Datos del Vehículo', 20, 110);
+            doc.setFontSize(10);
+            doc.text(`Tipo de Vehículo: ${document.getElementById('tipoVehiculo').value}`, 20, 120);
+            doc.text(`Marca: ${document.getElementById('marca').value}`, 20, 130);
+            doc.text(`Modelo: ${document.getElementById('modelo').value}`, 20, 140);
+            doc.text(`Caja de Velocidades: ${document.getElementById('cajaVelocidadesMarca').value}`, 20, 150);
+            doc.text(`Manual: ${document.getElementById('esManual').checked ? 'Sí' : 'No'}`, 20, 160);
+            doc.text(`Automática: ${document.getElementById('esAutomatica').checked ? 'Sí' : 'No'}`, 20, 170);
+            doc.text(`Voltaje del Vehículo: ${document.getElementById('voltajeVehiculo').value}`, 20, 180);
+            doc.text(`Voltaje de Grúa: ${document.getElementById('voltajeGrua').value}`, 20, 190);
+            doc.text(`Tipo de Frenos: ${document.getElementById('tipoFrenos').value}`, 20, 200);
+            doc.text(`Tipo de Tracción: ${document.getElementById('tipoTraccion').value}`, 20, 210);
+            
+            // Guardar PDF
+            doc.save(`DIMmontaje_${String(dimNumber).padStart(4,'0')}.pdf`);
+            showAlert('PDF exportado correctamente', 'success');
+        });
+
+        // Exportación Excel
+        document.getElementById('exportExcel').addEventListener('click', function() {
+            const wb = XLSX.utils.book_new();
+            
+            // Hoja de datos del cliente
+            const clienteData = [
+                ['DIMmontaje - Sistema de Gestión de Vehículos'],
+                [`DIM #${String(dimNumber).padStart(4,'0')}`],
+                [],
+                ['Datos del Cliente'],
+                ['Fecha', document.getElementById('fecha').value],
+                ['Empresa', document.getElementById('empresa').value],
+                ['Contacto', document.getElementById('contacto').value],
+                ['Teléfono', document.getElementById('telefono').value],
+                ['Mail', document.getElementById('mail').value],
+                [],
+                ['Datos del Vehículo'],
+                ['Tipo de Vehículo', document.getElementById('tipoVehiculo').value],
+                ['Marca', document.getElementById('marca').value],
+                ['Modelo', document.getElementById('modelo').value],
+                ['Caja de Velocidades', document.getElementById('cajaVelocidadesMarca').value],
+                ['Manual', document.getElementById('esManual').checked ? 'Sí' : 'No'],
+                ['Automática', document.getElementById('esAutomatica').checked ? 'Sí' : 'No'],
+                ['Voltaje del Vehículo', document.getElementById('voltajeVehiculo').value],
+                ['Voltaje de Grúa', document.getElementById('voltajeGrua').value],
+                ['Tipo de Frenos', document.getElementById('tipoFrenos').value],
+                ['Tipo de Tracción', document.getElementById('tipoTraccion').value]
+            ];
+            
+            const wsCliente = XLSX.utils.aoa_to_sheet(clienteData);
+            XLSX.utils.book_append_sheet(wb, wsCliente, "Datos Generales");
+            
+            // Hoja de medidas según tipo de tracción
+            const tipoTraccion = document.getElementById('tipoTraccion').value;
+            if (tipoTraccion === '4x2') {
+                const medidasData = [
+                    ['Medidas 4x2'],
+                    ['DIM', 'DESCRIPCIÓN', 'VALOR (cm)', 'VALOR (mm)'],
+                    ['A', 'distancia de cabina a 1er. travesaño', document.getElementById('medidaA').value, (parseFloat(document.getElementById('medidaA').value) * 10).toFixed(1)],
+                    ['B', 'distancia entre 1er. y 2do. travesaño', document.getElementById('medidaB').value, (parseFloat(document.getElementById('medidaB').value) * 10).toFixed(1)],
+                    ['C', 'distancia de cabina a eje trasero', document.getElementById('medidaC').value, (parseFloat(document.getElementById('medidaC').value) * 10).toFixed(1)],
+                    ['D', 'distancia de eje trasero a fin de chasis', document.getElementById('medidaD').value, (parseFloat(document.getElementById('medidaD').value) * 10).toFixed(1)],
+                    ['E', 'distancia de cabina a fin de chasis', document.getElementById('medidaE').value, (parseFloat(document.getElementById('medidaE').value) * 10).toFixed(1)],
+                    ['F', 'ancho de 1er. travesaño', document.getElementById('medidaF').value, (parseFloat(document.getElementById('medidaF').value) * 10).toFixed(1)],
+                    ['G', 'ancho de larguero', document.getElementById('medidaG').value, (parseFloat(document.getElementById('medidaG').value) * 10).toFixed(1)],
+                    ['H', 'ancho de 2do. travesaño', document.getElementById('medidaH').value, (parseFloat(document.getElementById('medidaH').value) * 10).toFixed(1)],
+                    ['I', 'distancia entre largueros de exterior', document.getElementById('medidaI').value, (parseFloat(document.getElementById('medidaI').value) * 10).toFixed(1)],
+                    ['J', 'altura de larguero', document.getElementById('medidaJ').value, (parseFloat(document.getElementById('medidaJ').value) * 10).toFixed(1)],
+                    ['K', 'espesor de larguero', document.getElementById('medidaK').value, (parseFloat(document.getElementById('medidaK').value) * 10).toFixed(1)],
+                    ['L', 'altura de la cabina respecto del chasis', document.getElementById('medidaL').value, (parseFloat(document.getElementById('medidaL').value) * 10).toFixed(1)],
+                    ['M', 'distancia entre ejes', document.getElementById('medidaM').value, (parseFloat(document.getElementById('medidaM').value) * 10).toFixed(1)],
+                    ['N', 'altura del chasis respecto del piso', document.getElementById('medidaN').value, (parseFloat(document.getElementById('medidaN').value) * 10).toFixed(1)]
+                ];
+                
+                const wsMedidas = XLSX.utils.aoa_to_sheet(medidasData);
+                XLSX.utils.book_append_sheet(wb, wsMedidas, "Medidas 4x2");
+            } else if (tipoTraccion === '6x2') {
+                const medidasData = [
+                    ['Medidas 6x2'],
+                    ['DIM', 'DESCRIPCIÓN', 'VALOR (cm)', 'VALOR (mm)'],
+                    ['A', 'distancia de cabina a 1er. travesaño', document.getElementById('medidaA6').value, (parseFloat(document.getElementById('medidaA6').value) * 10).toFixed(1)],
+                    ['B', 'distancia entre 1er. y 2do. travesaño', document.getElementById('medidaB6').value, (parseFloat(document.getElementById('medidaB6').value) * 10).toFixed(1)],
+                    ['C', 'distancia de cabina a eje motriz', document.getElementById('medidaC6').value, (parseFloat(document.getElementById('medidaC6').value) * 10).toFixed(1)],
+                    ['D', 'distancia de eje último a fin de chasis', document.getElementById('medidaD6').value, (parseFloat(document.getElementById('medidaD6').value) * 10).toFixed(1)],
+                    ['E', 'distancia de cabina a fin de chasis', document.getElementById('medidaE6').value, (parseFloat(document.getElementById('medidaE6').value) * 10).toFixed(1)],
+                    ['F', 'ancho de 1er. travesaño', document.getElementById('medidaF6').value, (parseFloat(document.getElementById('medidaF6').value) * 10).toFixed(1)],
+                    ['G', 'ancho de larguero', document.getElementById('medidaG6').value, (parseFloat(document.getElementById('medidaG6').value) * 10).toFixed(1)],
+                    ['H', 'ancho de 2do. travesaño', document.getElementById('medidaH6').value, (parseFloat(document.getElementById('medidaH6').value) * 10).toFixed(1)],
+                    ['I', 'distancia entre largueros Exterior', document.getElementById('medidaI6').value, (parseFloat(document.getElementById('medidaI6').value) * 10).toFixed(1)],
+                    ['J', 'altura de larguero', document.getElementById('medidaJ6').value, (parseFloat(document.getElementById('medidaJ6').value) * 10).toFixed(1)],
+                    ['K', 'espesor de larguero', document.getElementById('medidaK6').value, (parseFloat(document.getElementById('medidaK6').value) * 10).toFixed(1)],
+                    ['L', 'altura de la cabina respecto del chasis', document.getElementById('medidaL6').value, (parseFloat(document.getElementById('medidaL6').value) * 10).toFixed(1)],
+                    ['M', 'distancia entre ejes', document.getElementById('medidaM6').value, (parseFloat(document.getElementById('medidaM6').value) * 10).toFixed(1)],
+                    ['N', 'altura del chasis respecto del piso', document.getElementById('medidaN6').value, (parseFloat(document.getElementById('medidaN6').value) * 10).toFixed(1)],
+                    ['O', 'distancia entre 2do. Y 3er. Eje', document.getElementById('medidaO6').value, (parseFloat(document.getElementById('medidaO6').value) * 10).toFixed(1)]
+                ];
+                
+                const wsMedidas = XLSX.utils.aoa_to_sheet(medidasData);
+                XLSX.utils.book_append_sheet(wb, wsMedidas, "Medidas 6x2");
+            }
+            
+            // Hoja de caja de carga si aplica
+            if (document.getElementById('tieneCajaSi').checked) {
+                const cajaData = [
+                    ['Caja de Carga'],
+                    ['DESCRIPCIÓN', 'VALOR (cm)', 'VALOR (mm)'],
+                    ['Alto caja', document.getElementById('altoCaja').value, (parseFloat(document.getElementById('altoCaja').value) * 10).toFixed(1)],
+                    ['Largo caja', document.getElementById('largoCaja').value, (parseFloat(document.getElementById('largoCaja').value) * 10).toFixed(1)],
+                    ['Ancho caja', document.getElementById('anchoCaja').value, (parseFloat(document.getElementById('anchoCaja').value) * 10).toFixed(1)],
+                    ['Distancia entre cabina y caja', document.getElementById('distanciaCabinaCaja').value, (parseFloat(document.getElementById('distanciaCabinaCaja').value) * 10).toFixed(1)],
+                    ['Dist. desde eje delantero a caja (frente)', document.getElementById('distanciaEjeDelanteroCaja').value, (parseFloat(document.getElementById('distanciaEjeDelanteroCaja').value) * 10).toFixed(1)],
+                    [],
+                    ['Observaciones', document.getElementById('observacionesCajaSiText').value]
+                ];
+                
+                const wsCaja = XLSX.utils.aoa_to_sheet(cajaData);
+                XLSX.utils.book_append_sheet(wb, wsCaja, "Caja de Carga");
+            } else if (document.getElementById('tieneCajaNo').checked && document.getElementById('observacionesCajaNoText').value) {
+                const obsData = [
+                    ['Observaciones (Sin Caja de Carga)'],
+                    [document.getElementById('observacionesCajaNoText').value]
+                ];
+                
+                const wsObs = XLSX.utils.aoa_to_sheet(obsData);
+                XLSX.utils.book_append_sheet(wb, wsObs, "Observaciones");
+            }
+            
+            // Guardar Excel
+            XLSX.writeFile(wb, `DIMmontaje_${String(dimNumber).padStart(4,'0')}.xlsx`);
+            showAlert('Excel exportado correctamente', 'success');
+        });
+
+        // Inicialización
+        updateDimNumberUI();
+        setupConversionListeners();
+        setupDrawingListeners();
+    });
+    </script>
+</body>
+</html>
